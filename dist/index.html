@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Greenhouse Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>body{background-color:#f4f7f6;margin:0;padding:20px;font-family:Arial,sans-serif}.container{background:#fff;border-radius:10px;max-width:900px;margin:auto;padding:20px;box-shadow:0 0 10px #0000001a}h1{text-align:center;color:#333}.login-box{flex-direction:column;gap:10px;max-width:300px;margin:50px auto;display:flex}input{border:1px solid #ccc;border-radius:5px;padding:10px}button{color:#fff;cursor:pointer;background:#28a745;border:none;border-radius:5px;padding:10px;transition:all .3s}button:hover{opacity:.8}.logout-btn{background:#dc3545}.dashboard{display:none}.cards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px;margin-bottom:20px;display:grid}.card{text-align:center;background:#fff;border:1px solid #ddd;border-radius:8px;padding:15px}.card h3{color:#666;margin:0 0 10px;font-size:14px}.card .value{color:#333;font-size:24px;font-weight:700}.status-text{margin-top:5px;font-size:12px;font-weight:700}.chart-container{width:100%;height:300px;margin-top:20px}.header{justify-content:space-between;align-items:center;display:flex}.control-panel{background:#e9ecef;border-radius:8px;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-bottom:20px;padding:15px;display:flex}.btn-auto{background:#007bff}.btn-on{background:#28a745}.btn-off{background:#dc3545}#modeStatus{background:#fff;border:1px solid #ccc;border-radius:5px;margin-left:15px;padding:8px 12px;font-weight:700}</style>
+  <script type="module" crossorigin src="/assets/index-BqUr8FZq.js"></script>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🌱 Smart Greenhouse</h1>
+        <button id="logoutBtn" class="logout-btn" style="display:none;">Logout</button>
+    </div>
+
+    <!-- Login Section -->
+    <div id="loginSection" class="login-box">
+        <h2 style="text-align:center;">Login</h2>
+        <input type="email" id="email" placeholder="Email" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <br>
+        <button id="loginBtn" style="width: 100%;">Masuk</button>
+        <p id="loginError" style="color:red; text-align:center; font-size: 14px;"></p>
+    </div>
+
+    <!-- Dashboard Section -->
+    <div id="dashboardSection" class="dashboard">
+        
+        <!-- Panel Kontrol Manual -->
+        <div class="control-panel">
+            <strong>Kontrol LED:</strong>
+            <button id="btnAuto" class="btn-auto">Otomatis</button>
+            <button id="btnOn" class="btn-on">Nyalakan (Manual)</button>
+            <button id="btnOff" class="btn-off">Matikan (Manual)</button>
+            <div id="modeStatus">Mode: -</div>
+        </div>
+
+        <div class="cards">
+            <div class="card">
+                <h3>Suhu</h3>
+                <div class="value" id="valTemp">--</div>
+                <div style="font-size:12px; color:#888;">°C</div>
+            </div>
+            <div class="card">
+                <h3>Kelembaban Udara</h3>
+                <div class="value" id="valHum">--</div>
+                <div style="font-size:12px; color:#888;">%</div>
+            </div>
+            <div class="card">
+                <h3>Kelembaban Tanah</h3>
+                <div class="value" id="valSoil">--</div>
+                <div class="status-text" id="statusSoil">--</div>
+            </div>
+            <div class="card">
+                <h3>Cahaya</h3>
+                <div class="value" id="valLight">--</div>
+                <div class="status-text" id="statusLight">--</div>
+            </div>
+            <div class="card">
+                <h3>Status LED</h3>
+                <div class="value" id="valLed">--</div>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="myChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Firebase SDK -->
+</body>
+</html>
