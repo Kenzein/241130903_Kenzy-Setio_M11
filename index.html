@@ -34,7 +34,7 @@
 <div class="container">
     <div class="header">
         <h1>🌱 Smart Greenhouse</h1>
-        <button id="logoutBtn" class="logout-btn" style="display:none;" onclick="logout()">Logout</button>
+        <button id="logoutBtn" class="logout-btn" style="display:none;">Logout</button>
     </div>
 
     <!-- Login Section -->
@@ -43,7 +43,7 @@
         <input type="email" id="email" placeholder="Email" required>
         <input type="password" id="password" placeholder="Password" required>
         <br>
-        <button onclick="login()" style="width: 190px;">Masuk</button>
+        <button id="loginBtn" style="width: 100%;">Masuk</button>
         <p id="loginError" style="color:red; text-align:center; font-size: 14px;"></p>
     </div>
 
@@ -53,9 +53,9 @@
         <!-- Panel Kontrol Manual -->
         <div class="control-panel">
             <strong>Kontrol LED:</strong>
-            <button id="btnAuto" class="btn-auto" onclick="setMode(false)">Otomatis</button>
-            <button id="btnOn" class="btn-on" onclick="setManualLed(true)">Nyalakan (Manual)</button>
-            <button id="btnOff" class="btn-off" onclick="setManualLed(false)">Matikan (Manual)</button>
+            <button id="btnAuto" class="btn-auto">Otomatis</button>
+            <button id="btnOn" class="btn-on">Nyalakan (Manual)</button>
+            <button id="btnOff" class="btn-off">Matikan (Manual)</button>
             <div id="modeStatus">Mode: -</div>
         </div>
 
@@ -99,19 +99,24 @@
     import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     // ==========================================
-    // GANTI DENGAN KONFIGURASI FIREBASE ANDA
+    // KONFIGURASI FIREBASE (DARI .env)
     // ==========================================
-    const firebaseConfig = {
-         apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
-    };
+    // Cek apakah import.meta.env tersedia
+    if (typeof import.meta.env === 'undefined') {
+        console.error("ERROR: import.meta.env tidak terdefinisi. Pastikan Anda menjalankan melalui Vite (npm run dev / npm run build), bukan membuka file HTML langsung.");
+        document.getElementById('loginError').innerText = "Konfigurasi gagal dimuat. Hubungi admin.";
+    }
 
+    const firebaseConfig = {
+        apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+        authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+        databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
+        projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+        storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+        messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+        appId: import.meta.env.VITE_FIREBASE_APP_ID,
+        measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
+    };
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -120,9 +125,9 @@
     let chartInstance = null;
 
     // ==========================================
-    // LOGIKA LOGIN & LOGOUT
+    // FUNGSI LOGIN & LOGOUT
     // ==========================================
-    window.login = function() {
+    function login() {
         const email = document.getElementById('email').value;
         const pass = document.getElementById('password').value;
         signInWithEmailAndPassword(auth, email, pass)
@@ -136,8 +141,32 @@
             });
     }
 
-    window.logout = function() { signOut(auth); }
+    function logout() {
+        signOut(auth);
+    }
 
+    // ==========================================
+    // FUNGSI KONTROL MANUAL
+    // ==========================================
+    const controlRef = ref(db, '/greenhouse/control');
+
+    function setMode(isManual) {
+        set(controlRef, {
+            manualMode: isManual,
+            ledState: isManual ? false : null 
+        });
+    }
+
+    function setManualLed(state) {
+        set(controlRef, {
+            manualMode: true,
+            ledState: state
+        });
+    }
+
+    // ==========================================
+    // AUTH STATE LISTENER
+    // ==========================================
     onAuthStateChanged(auth, (user) => {
         if (user) {
             document.getElementById('loginSection').style.display = 'none';
@@ -153,26 +182,7 @@
     });
 
     // ==========================================
-    // LOGIKA KONTROL MANUAL
-    // ==========================================
-    const controlRef = ref(db, '/greenhouse/control');
-
-    window.setMode = function(isManual) {
-        set(controlRef, {
-            manualMode: isManual,
-            ledState: isManual ? false : null 
-        });
-    }
-
-    window.setManualLed = function(state) {
-        set(controlRef, {
-            manualMode: true,
-            ledState: state
-        });
-    }
-
-    // ==========================================
-    // LOGIKA REAL-TIME DASHBOARD
+    // REAL-TIME DASHBOARD LISTENER
     // ==========================================
     function startRealtimeListener() {
         const dbRef = ref(db, '/greenhouse/sensors');
@@ -225,7 +235,7 @@
     }
 
     // ==========================================
-    // LOGIKA GRAFIK (CHART.JS)
+    // GRAFIK (CHART.JS)
     // ==========================================
     function updateChart(temp, soil) {
         const ctx = document.getElementById('myChart').getContext('2d');
@@ -254,6 +264,20 @@
             chartInstance.update();
         }
     }
+
+    // ==========================================
+    // PASANG EVENT LISTENER SETELAH DOM SIAP
+    // ==========================================
+    document.addEventListener('DOMContentLoaded', () => {
+        // Tombol Login & Logout
+        document.getElementById('loginBtn').addEventListener('click', login);
+        document.getElementById('logoutBtn').addEventListener('click', logout);
+        
+        // Tombol Kontrol LED
+        document.getElementById('btnAuto').addEventListener('click', () => setMode(false));
+        document.getElementById('btnOn').addEventListener('click', () => setManualLed(true));
+        document.getElementById('btnOff').addEventListener('click', () => setManualLed(false));
+    });
 </script>
 </body>
 </html>
