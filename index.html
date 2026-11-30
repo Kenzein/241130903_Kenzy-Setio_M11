@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Greenhouse Dashboard</title>
-    <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body { font-family: Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
@@ -12,10 +11,9 @@
         h1 { text-align: center; color: #333; }
         .login-box { display: flex; flex-direction: column; gap: 10px; max-width: 300px; margin: 50px auto; }
         input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
-        button { padding: 10px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; }
-        button:hover { background: #218838; }
+        button { padding: 10px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; transition: 0.3s; }
+        button:hover { opacity: 0.8; }
         .logout-btn { background: #dc3545; }
-        .logout-btn:hover { background: #c82333; }
         .dashboard { display: none; }
         .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
         .card { background: #fff; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #ddd; }
@@ -24,6 +22,11 @@
         .status-text { margin-top: 5px; font-size: 12px; font-weight: bold; }
         .chart-container { width: 100%; height: 300px; margin-top: 20px; }
         .header { display: flex; justify-content: space-between; align-items: center; }
+        .control-panel { background: #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+        .btn-auto { background: #007bff; }
+        .btn-on { background: #28a745; }
+        .btn-off { background: #dc3545; }
+        #modeStatus { font-weight: bold; margin-left: 15px; padding: 8px 12px; border-radius: 5px; background: #fff; border: 1px solid #ccc; }
     </style>
 </head>
 <body>
@@ -39,12 +42,23 @@
         <h2 style="text-align:center;">Login</h2>
         <input type="email" id="email" placeholder="Email" required>
         <input type="password" id="password" placeholder="Password" required>
-        <button onclick="login()">Masuk</button>
+        <br>
+        <button onclick="login()" style="width: 190px;">Masuk</button>
         <p id="loginError" style="color:red; text-align:center; font-size: 14px;"></p>
     </div>
 
     <!-- Dashboard Section -->
     <div id="dashboardSection" class="dashboard">
+        
+        <!-- Panel Kontrol Manual -->
+        <div class="control-panel">
+            <strong>Kontrol LED:</strong>
+            <button id="btnAuto" class="btn-auto" onclick="setMode(false)">Otomatis</button>
+            <button id="btnOn" class="btn-on" onclick="setManualLed(true)">Nyalakan (Manual)</button>
+            <button id="btnOff" class="btn-off" onclick="setManualLed(false)">Matikan (Manual)</button>
+            <div id="modeStatus">Mode: -</div>
+        </div>
+
         <div class="cards">
             <div class="card">
                 <h3>Suhu</h3>
@@ -82,13 +96,13 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     // ==========================================
     // GANTI DENGAN KONFIGURASI FIREBASE ANDA
     // ==========================================
     const firebaseConfig = {
-        apiKey: "AIzaSyCCC_iVPV6mw91xzfMzftLTnX5CAx50jvQ",
+         apiKey: "AIzaSyCCC_iVPV6mw91xzfMzftLTnX5CAx50jvQ",
   authDomain: "latihan-iot-sore-98348.firebaseapp.com",
   databaseURL: "https://latihan-iot-sore-98348-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId: "latihan-iot-sore-98348",
@@ -110,21 +124,19 @@
     window.login = function() {
         const email = document.getElementById('email').value;
         const pass = document.getElementById('password').value;
-        
         signInWithEmailAndPassword(auth, email, pass)
-            .then(() => {
-                document.getElementById('loginError').innerText = "";
-            })
+            .then(() => { document.getElementById('loginError').innerText = ""; })
             .catch((error) => {
-                document.getElementById('loginError').innerText = "Login gagal: " + error.message;
+                if (error.code === 'auth/invalid-credential') {
+                    document.getElementById('loginError').innerText = "Email atau password salah.";
+                } else {
+                    document.getElementById('loginError').innerText = "Login gagal: " + error.message;
+                }
             });
     }
 
-    window.logout = function() {
-        signOut(auth);
-    }
+    window.logout = function() { signOut(auth); }
 
-    // Cek status login
     onAuthStateChanged(auth, (user) => {
         if (user) {
             document.getElementById('loginSection').style.display = 'none';
@@ -140,6 +152,25 @@
     });
 
     // ==========================================
+    // LOGIKA KONTROL MANUAL
+    // ==========================================
+    const controlRef = ref(db, '/greenhouse/control');
+
+    window.setMode = function(isManual) {
+        set(controlRef, {
+            manualMode: isManual,
+            ledState: isManual ? false : null 
+        });
+    }
+
+    window.setManualLed = function(state) {
+        set(controlRef, {
+            manualMode: true,
+            ledState: state
+        });
+    }
+
+    // ==========================================
     // LOGIKA REAL-TIME DASHBOARD
     // ==========================================
     function startRealtimeListener() {
@@ -149,7 +180,6 @@
             const data = snapshot.val();
             if (!data) return;
 
-            // 1. Update Kartu
             document.getElementById('valTemp').innerText = data.temperature.toFixed(1);
             document.getElementById('valHum').innerText = data.humidity.toFixed(1);
             document.getElementById('valSoil').innerText = data.soilMoisture;
@@ -157,7 +187,7 @@
             document.getElementById('valLed').innerText = data.led ? "MENYALA" : "MATI";
             document.getElementById('valLed').style.color = data.led ? "green" : "red";
 
-            // 2. Update Status Teks Tanah
+            // Status Teks Tanah
             let soilStatus = "";
             if (data.soilMoisture < 30) soilStatus = "Kering";
             else if (data.soilMoisture <= 70) soilStatus = "Cukup";
@@ -165,15 +195,31 @@
             document.getElementById('statusSoil').innerText = soilStatus;
             document.getElementById('statusSoil').style.color = soilStatus === "Kering" ? "red" : (soilStatus === "Basah" ? "blue" : "green");
 
-            // 3. Update Status Teks Cahaya
+            // Status Teks Cahaya
             let lightStatus = "";
             if (data.lightLevel < 30) lightStatus = "Redup";
             else if (data.lightLevel <= 70) lightStatus = "Cukup";
             else lightStatus = "Terang";
             document.getElementById('statusLight').innerText = lightStatus;
 
-            // 4. Update Grafik (Chart.js)
+            // Update Grafik
             updateChart(data.temperature, data.soilMoisture);
+            
+            // Update Status Mode
+            if (data.mode) {
+                document.getElementById('modeStatus').innerText = "Mode: " + data.mode;
+            }
+        });
+
+        // Listener untuk tombol kontrol
+        onValue(controlRef, (snapshot) => {
+            const ctrl = snapshot.val();
+            if (ctrl) {
+                document.getElementById('modeStatus').innerText = "Mode: " + (ctrl.manualMode ? "MANUAL" : "OTOMATIS");
+                document.getElementById('btnAuto').style.opacity = ctrl.manualMode ? 0.5 : 1;
+                document.getElementById('btnOn').style.opacity = ctrl.manualMode ? 1 : 0.5;
+                document.getElementById('btnOff').style.opacity = ctrl.manualMode ? 1 : 0.5;
+            }
         });
     }
 
@@ -182,47 +228,23 @@
     // ==========================================
     function updateChart(temp, soil) {
         const ctx = document.getElementById('myChart').getContext('2d');
-        
         if (!chartInstance) {
-            // Inisialisasi awal Chart
             chartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
                     labels: [new Date().toLocaleTimeString()],
                     datasets: [
-                        {
-                            label: 'Suhu (°C)',
-                            data: [temp],
-                            borderColor: 'rgba(255, 99, 132, 1)',
-                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
-                            tension: 0.3
-                        },
-                        {
-                            label: 'Kelembaban Tanah (%)',
-                            data: [soil],
-                            borderColor: 'rgba(54, 162, 235, 1)',
-                            backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                            tension: 0.3
-                        }
+                        { label: 'Suhu (°C)', data: [temp], borderColor: 'rgba(255, 99, 132, 1)', backgroundColor: 'rgba(255, 99, 132, 0.2)', tension: 0.3 },
+                        { label: 'Kelembaban Tanah (%)', data: [soil], borderColor: 'rgba(54, 162, 235, 1)', backgroundColor: 'rgba(54, 162, 235, 0.2)', tension: 0.3 }
                     ]
                 },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    scales: {
-                        y: { beginAtZero: true }
-                    }
-                }
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             });
         } else {
-            // Update data Chart
             const timeLabel = new Date().toLocaleTimeString();
-            
             chartInstance.data.labels.push(timeLabel);
             chartInstance.data.datasets[0].data.push(temp);
             chartInstance.data.datasets[1].data.push(soil);
-
-            // Batasi maksimal 10 data agar grafik tidak terlalu padat
             if (chartInstance.data.labels.length > 10) {
                 chartInstance.data.labels.shift();
                 chartInstance.data.datasets[0].data.shift();
