@@ -1,31 +1,236 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard ESP-32</title>
+    <title>Smart Greenhouse Dashboard</title>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #333; }
+        .login-box { display: flex; flex-direction: column; gap: 10px; max-width: 300px; margin: 50px auto; }
+        input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        button { padding: 10px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #218838; }
+        .logout-btn { background: #dc3545; }
+        .logout-btn:hover { background: #c82333; }
+        .dashboard { display: none; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .card { background: #fff; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #ddd; }
+        .card h3 { margin: 0 0 10px 0; font-size: 14px; color: #666; }
+        .card .value { font-size: 24px; font-weight: bold; color: #333; }
+        .status-text { margin-top: 5px; font-size: 12px; font-weight: bold; }
+        .chart-container { width: 100%; height: 300px; margin-top: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; }
+    </style>
 </head>
 <body>
-    <!-- Login -->
-     <div id="loginForm">
-        <h1>Smart Plant Green House</h1>
-        <div class="card">
-            <h3>Kelembapan Tanah</h3>
-            <div id="soilMoisure">-- %</div>
-            <span id="soilStatus"></span>
+
+<div class="container">
+    <div class="header">
+        <h1>🌱 Smart Greenhouse</h1>
+        <button id="logoutBtn" class="logout-btn" style="display:none;" onclick="logout()">Logout</button>
+    </div>
+
+    <!-- Login Section -->
+    <div id="loginSection" class="login-box">
+        <h2 style="text-align:center;">Login</h2>
+        <input type="email" id="email" placeholder="Email" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <button onclick="login()">Masuk</button>
+        <p id="loginError" style="color:red; text-align:center; font-size: 14px;"></p>
+    </div>
+
+    <!-- Dashboard Section -->
+    <div id="dashboardSection" class="dashboard">
+        <div class="cards">
+            <div class="card">
+                <h3>Suhu</h3>
+                <div class="value" id="valTemp">--</div>
+                <div style="font-size:12px; color:#888;">°C</div>
+            </div>
+            <div class="card">
+                <h3>Kelembaban Udara</h3>
+                <div class="value" id="valHum">--</div>
+                <div style="font-size:12px; color:#888;">%</div>
+            </div>
+            <div class="card">
+                <h3>Kelembaban Tanah</h3>
+                <div class="value" id="valSoil">--</div>
+                <div class="status-text" id="statusSoil">--</div>
+            </div>
+            <div class="card">
+                <h3>Cahaya</h3>
+                <div class="value" id="valLight">--</div>
+                <div class="status-text" id="statusLight">--</div>
+            </div>
+            <div class="card">
+                <h3>Status LED</h3>
+                <div class="value" id="valLed">--</div>
+            </div>
         </div>
-        <div class="card">
-            <h3>Tingkat Cahaya</h3>
-            <div id="lightLevel">-- %</div>
-            <span id="lightStatus"></span>
+
+        <div class="chart-container">
+            <canvas id="myChart"></canvas>
         </div>
-        <div class="card">
-            <h3>Gerakan (PIR)</h3>
-            <div id="motion">--</div>
-            <span id="motionStatus"></span>
-        </div>
-        <button id="logoutbtn">Logout</button>
-     </div>
+    </div>
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    // ==========================================
+    // GANTI DENGAN KONFIGURASI FIREBASE ANDA
+    // ==========================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyCCC_iVPV6mw91xzfMzftLTnX5CAx50jvQ",
+  authDomain: "latihan-iot-sore-98348.firebaseapp.com",
+  databaseURL: "https://latihan-iot-sore-98348-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "latihan-iot-sore-98348",
+  storageBucket: "latihan-iot-sore-98348.firebasestorage.app",
+  messagingSenderId: "794388241362",
+  appId: "1:794388241362:web:c610c7f5501409a2efc60b",
+  measurementId: "G-SJ4MTS50CV"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    let chartInstance = null;
+
+    // ==========================================
+    // LOGIKA LOGIN & LOGOUT
+    // ==========================================
+    window.login = function() {
+        const email = document.getElementById('email').value;
+        const pass = document.getElementById('password').value;
+        
+        signInWithEmailAndPassword(auth, email, pass)
+            .then(() => {
+                document.getElementById('loginError').innerText = "";
+            })
+            .catch((error) => {
+                document.getElementById('loginError').innerText = "Login gagal: " + error.message;
+            });
+    }
+
+    window.logout = function() {
+        signOut(auth);
+    }
+
+    // Cek status login
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('dashboardSection').style.display = 'block';
+            document.getElementById('logoutBtn').style.display = 'block';
+            startRealtimeListener();
+        } else {
+            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('dashboardSection').style.display = 'none';
+            document.getElementById('logoutBtn').style.display = 'none';
+            if(chartInstance) { chartInstance.destroy(); chartInstance = null; }
+        }
+    });
+
+    // ==========================================
+    // LOGIKA REAL-TIME DASHBOARD
+    // ==========================================
+    function startRealtimeListener() {
+        const dbRef = ref(db, '/greenhouse/sensors');
+        
+        onValue(dbRef, (snapshot) => {
+            const data = snapshot.val();
+            if (!data) return;
+
+            // 1. Update Kartu
+            document.getElementById('valTemp').innerText = data.temperature.toFixed(1);
+            document.getElementById('valHum').innerText = data.humidity.toFixed(1);
+            document.getElementById('valSoil').innerText = data.soilMoisture;
+            document.getElementById('valLight').innerText = data.lightLevel;
+            document.getElementById('valLed').innerText = data.led ? "MENYALA" : "MATI";
+            document.getElementById('valLed').style.color = data.led ? "green" : "red";
+
+            // 2. Update Status Teks Tanah
+            let soilStatus = "";
+            if (data.soilMoisture < 30) soilStatus = "Kering";
+            else if (data.soilMoisture <= 70) soilStatus = "Cukup";
+            else soilStatus = "Basah";
+            document.getElementById('statusSoil').innerText = soilStatus;
+            document.getElementById('statusSoil').style.color = soilStatus === "Kering" ? "red" : (soilStatus === "Basah" ? "blue" : "green");
+
+            // 3. Update Status Teks Cahaya
+            let lightStatus = "";
+            if (data.lightLevel < 30) lightStatus = "Redup";
+            else if (data.lightLevel <= 70) lightStatus = "Cukup";
+            else lightStatus = "Terang";
+            document.getElementById('statusLight').innerText = lightStatus;
+
+            // 4. Update Grafik (Chart.js)
+            updateChart(data.temperature, data.soilMoisture);
+        });
+    }
+
+    // ==========================================
+    // LOGIKA GRAFIK (CHART.JS)
+    // ==========================================
+    function updateChart(temp, soil) {
+        const ctx = document.getElementById('myChart').getContext('2d');
+        
+        if (!chartInstance) {
+            // Inisialisasi awal Chart
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [new Date().toLocaleTimeString()],
+                    datasets: [
+                        {
+                            label: 'Suhu (°C)',
+                            data: [temp],
+                            borderColor: 'rgba(255, 99, 132, 1)',
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Kelembaban Tanah (%)',
+                            data: [soil],
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        } else {
+            // Update data Chart
+            const timeLabel = new Date().toLocaleTimeString();
+            
+            chartInstance.data.labels.push(timeLabel);
+            chartInstance.data.datasets[0].data.push(temp);
+            chartInstance.data.datasets[1].data.push(soil);
+
+            // Batasi maksimal 10 data agar grafik tidak terlalu padat
+            if (chartInstance.data.labels.length > 10) {
+                chartInstance.data.labels.shift();
+                chartInstance.data.datasets[0].data.shift();
+                chartInstance.data.datasets[1].data.shift();
+            }
+            chartInstance.update();
+        }
+    }
+</script>
 </body>
-<script src="./dashboard.js"></script>
 </html>
