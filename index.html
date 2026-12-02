@@ -8,11 +8,11 @@
     <style>
         body { font-family: Arial, sans-serif; background-color: #f4f7f6; margin: 0; padding: 20px; }
         .container { max-width: 900px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
-        h1 { text-align: center; color: #333; }
+        h1 { text-align: center; color: #333; margin: 0; }
         .login-box { display: flex; flex-direction: column; gap: 10px; max-width: 300px; margin: 50px auto; }
         input { padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
-        button { padding: 10px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; transition: 0.3s; }
-        button:hover { opacity: 0.8; }
+        button { padding: 10px 14px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; transition: 0.2s; font-weight: bold; }
+        button:hover { opacity: 0.85; }
         .logout-btn { background: #dc3545; }
         .dashboard { display: none; }
         .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
@@ -21,12 +21,13 @@
         .card .value { font-size: 24px; font-weight: bold; color: #333; }
         .status-text { margin-top: 5px; font-size: 12px; font-weight: bold; }
         .chart-container { width: 100%; height: 300px; margin-top: 20px; }
-        .header { display: flex; justify-content: space-between; align-items: center; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
         .control-panel { background: #e9ecef; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
-        .btn-auto { background: #007bff; }
-        .btn-on { background: #28a745; }
-        .btn-off { background: #dc3545; }
-        #modeStatus { font-weight: bold; margin-left: 15px; padding: 8px 12px; border-radius: 5px; background: #fff; border: 1px solid #ccc; }
+        .btn-auto { background: #007bff; opacity: 0.5; }
+        .btn-on { background: #28a745; opacity: 0.5; }
+        .btn-off { background: #dc3545; opacity: 0.5; }
+        .btn-active { opacity: 1 !important; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.2); }
+        #modeStatus { font-weight: bold; margin-left: 10px; padding: 8px 12px; border-radius: 5px; background: #fff; border: 1px solid #ccc; }
     </style>
 </head>
 <body>
@@ -42,9 +43,8 @@
         <h2 style="text-align:center;">Login</h2>
         <input type="email" id="email" placeholder="Email" required>
         <input type="password" id="password" placeholder="Password" required>
-        <br>
-        <button id="loginBtn" style="width: 100%;">Masuk</button>
-        <p id="loginError" style="color:red; text-align:center; font-size: 14px;"></p>
+        <button id="loginBtn" style="width: 100%; margin-top: 5px;">Masuk</button>
+        <p id="loginError" style="color:red; text-align:center; font-size: 14px; margin: 0;"></p>
     </div>
 
     <!-- Dashboard Section -->
@@ -83,6 +83,7 @@
             <div class="card">
                 <h3>Status LED</h3>
                 <div class="value" id="valLed">--</div>
+                <div class="status-text" id="statusLedMode">--</div>
             </div>
         </div>
 
@@ -99,12 +100,11 @@
     import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     // ==========================================
-    // KONFIGURASI FIREBASE (DARI .env)
+    // KONFIGURASI FIREBASE (DARI .env VITE)
     // ==========================================
-    // Cek apakah import.meta.env tersedia
     if (typeof import.meta.env === 'undefined') {
-        console.error("ERROR: import.meta.env tidak terdefinisi. Pastikan Anda menjalankan melalui Vite (npm run dev / npm run build), bukan membuka file HTML langsung.");
-        document.getElementById('loginError').innerText = "Konfigurasi gagal dimuat. Hubungi admin.";
+        console.error("ERROR: import.meta.env tidak terdefinisi. Jalankan melalui Vite (npm run dev / npm run build).");
+        document.getElementById('loginError').innerText = "Konfigurasi gagal dimuat. Jalankan via Vite.";
     }
 
     const firebaseConfig = {
@@ -123,6 +123,7 @@
     const db = getDatabase(app);
 
     let chartInstance = null;
+    let currentLedState = false; // Menyimpan status LED terakhir
 
     // ==========================================
     // FUNGSI LOGIN & LOGOUT
@@ -146,21 +147,22 @@
     }
 
     // ==========================================
-    // FUNGSI KONTROL MANUAL
+    // FUNGSI KONTROL KE /greenhouse/control
     // ==========================================
     const controlRef = ref(db, '/greenhouse/control');
 
-    function setMode(isManual) {
+    function setAutoMode() {
+        // Pertahankan status LED terakhir saat kembali ke otomatis, nanti sensor LDR ESP32 yang menyesuaikan
         set(controlRef, {
-            manualMode: isManual,
-            ledState: isManual ? false : null 
+            manualMode: false,
+            led: currentLedState
         });
     }
 
     function setManualLed(state) {
         set(controlRef, {
             manualMode: true,
-            ledState: state
+            led: state
         });
     }
 
@@ -174,10 +176,13 @@
             document.getElementById('logoutBtn').style.display = 'block';
             startRealtimeListener();
         } else {
-            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('loginSection').style.display = 'flex'; // Diperbaiki agar tetap flex
             document.getElementById('dashboardSection').style.display = 'none';
             document.getElementById('logoutBtn').style.display = 'none';
-            if(chartInstance) { chartInstance.destroy(); chartInstance = null; }
+            if (chartInstance) {
+                chartInstance.destroy();
+                chartInstance = null;
+            }
         }
     });
 
@@ -185,18 +190,16 @@
     // REAL-TIME DASHBOARD LISTENER
     // ==========================================
     function startRealtimeListener() {
-        const dbRef = ref(db, '/greenhouse/sensors');
-        
-        onValue(dbRef, (snapshot) => {
+        // 1. Listener Data Sensor (/greenhouse/sensors)
+        const sensorRef = ref(db, '/greenhouse/sensors');
+        onValue(sensorRef, (snapshot) => {
             const data = snapshot.val();
             if (!data) return;
 
             document.getElementById('valTemp').innerText = data.temperature.toFixed(1);
             document.getElementById('valHum').innerText = data.humidity.toFixed(1);
-            document.getElementById('valSoil').innerText = data.soilMoisture;
-            document.getElementById('valLight').innerText = data.lightLevel;
-            document.getElementById('valLed').innerText = data.led ? "MENYALA" : "MATI";
-            document.getElementById('valLed').style.color = data.led ? "green" : "red";
+            document.getElementById('valSoil').innerText = data.soilMoisture + "%";
+            document.getElementById('valLight').innerText = data.lightLevel + "%";
 
             // Status Teks Tanah
             let soilStatus = "";
@@ -208,28 +211,47 @@
 
             // Status Teks Cahaya
             let lightStatus = "";
-            if (data.lightLevel < 30) lightStatus = "Redup";
-            else if (data.lightLevel <= 70) lightStatus = "Cukup";
+            if (data.lightLevel < 30) lightStatus = "Gelap";
+            else if (data.lightLevel <= 70) lightStatus = "Redup";
             else lightStatus = "Terang";
             document.getElementById('statusLight').innerText = lightStatus;
 
             // Update Grafik
             updateChart(data.temperature, data.soilMoisture);
-            
-            // Update Status Mode
-            if (data.mode) {
-                document.getElementById('modeStatus').innerText = "Mode: " + data.mode;
-            }
         });
 
-        // Listener untuk tombol kontrol
+        // 2. Listener Kontrol & Status LED (/greenhouse/control)
         onValue(controlRef, (snapshot) => {
             const ctrl = snapshot.val();
-            if (ctrl) {
-                document.getElementById('modeStatus').innerText = "Mode: " + (ctrl.manualMode ? "MANUAL" : "OTOMATIS");
-                document.getElementById('btnAuto').style.opacity = ctrl.manualMode ? 0.5 : 1;
-                document.getElementById('btnOn').style.opacity = ctrl.manualMode ? 1 : 0.5;
-                document.getElementById('btnOff').style.opacity = ctrl.manualMode ? 1 : 0.5;
+            if (!ctrl) return;
+
+            const isManual = ctrl.manualMode === true;
+            const isLedOn = ctrl.led === true;
+            currentLedState = isLedOn;
+
+            // Update Kartu Status LED
+            const valLedEl = document.getElementById('valLed');
+            valLedEl.innerText = isLedOn ? "MENYALA" : "MATI";
+            valLedEl.style.color = isLedOn ? "#28a745" : "#dc3545";
+            document.getElementById('statusLedMode').innerText = isManual ? "Manual" : "Otomatis (LDR)";
+
+            // Update Teks & Highlight Tombol Mode
+            document.getElementById('modeStatus').innerText = "Mode: " + (isManual ? "MANUAL" : "OTOMATIS");
+
+            const btnAuto = document.getElementById('btnAuto');
+            const btnOn = document.getElementById('btnOn');
+            const btnOff = document.getElementById('btnOff');
+
+            btnAuto.classList.remove('btn-active');
+            btnOn.classList.remove('btn-active');
+            btnOff.classList.remove('btn-active');
+
+            if (!isManual) {
+                btnAuto.classList.add('btn-active');
+            } else if (isLedOn) {
+                btnOn.classList.add('btn-active');
+            } else {
+                btnOff.classList.add('btn-active');
             }
         });
     }
@@ -239,11 +261,13 @@
     // ==========================================
     function updateChart(temp, soil) {
         const ctx = document.getElementById('myChart').getContext('2d');
+        const timeLabel = new Date().toLocaleTimeString('id-ID');
+
         if (!chartInstance) {
             chartInstance = new Chart(ctx, {
                 type: 'line',
                 data: {
-                    labels: [new Date().toLocaleTimeString()],
+                    labels: [timeLabel],
                     datasets: [
                         { label: 'Suhu (°C)', data: [temp], borderColor: 'rgba(255, 99, 132, 1)', backgroundColor: 'rgba(255, 99, 132, 0.2)', tension: 0.3 },
                         { label: 'Kelembaban Tanah (%)', data: [soil], borderColor: 'rgba(54, 162, 235, 1)', backgroundColor: 'rgba(54, 162, 235, 0.2)', tension: 0.3 }
@@ -252,7 +276,6 @@
                 options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
             });
         } else {
-            const timeLabel = new Date().toLocaleTimeString();
             chartInstance.data.labels.push(timeLabel);
             chartInstance.data.datasets[0].data.push(temp);
             chartInstance.data.datasets[1].data.push(soil);
@@ -266,18 +289,17 @@
     }
 
     // ==========================================
-    // PASANG EVENT LISTENER SETELAH DOM SIAP
+    // PASANG EVENT LISTENER
     // ==========================================
-    document.addEventListener('DOMContentLoaded', () => {
-        // Tombol Login & Logout
-        document.getElementById('loginBtn').addEventListener('click', login);
-        document.getElementById('logoutBtn').addEventListener('click', logout);
-        
-        // Tombol Kontrol LED
-        document.getElementById('btnAuto').addEventListener('click', () => setMode(false));
-        document.getElementById('btnOn').addEventListener('click', () => setManualLed(true));
-        document.getElementById('btnOff').addEventListener('click', () => setManualLed(false));
+    document.getElementById('loginBtn').addEventListener('click', login);
+    document.getElementById('password').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') login();
     });
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+
+    document.getElementById('btnAuto').addEventListener('click', setAutoMode);
+    document.getElementById('btnOn').addEventListener('click', () => setManualLed(true));
+    document.getElementById('btnOff').addEventListener('click', () => setManualLed(false));
 </script>
 </body>
 </html>
