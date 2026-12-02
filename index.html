@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Greenhouse Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>body{background-color:#f4f7f6;margin:0;padding:20px;font-family:Arial,sans-serif}.container{background:#fff;border-radius:10px;max-width:900px;margin:auto;padding:20px;box-shadow:0 0 10px #0000001a}h1{text-align:center;color:#333}.login-box{flex-direction:column;gap:10px;max-width:300px;margin:50px auto;display:flex}input{border:1px solid #ccc;border-radius:5px;padding:10px}button{color:#fff;cursor:pointer;background:#28a745;border:none;border-radius:5px;padding:10px;transition:all .3s}button:hover{opacity:.8}.logout-btn{background:#dc3545}.dashboard{display:none}.cards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px;margin-bottom:20px;display:grid}.card{text-align:center;background:#fff;border:1px solid #ddd;border-radius:8px;padding:15px}.card h3{color:#666;margin:0 0 10px;font-size:14px}.card .value{color:#333;font-size:24px;font-weight:700}.status-text{margin-top:5px;font-size:12px;font-weight:700}.chart-container{width:100%;height:300px;margin-top:20px}.header{justify-content:space-between;align-items:center;display:flex}.control-panel{background:#e9ecef;border-radius:8px;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-bottom:20px;padding:15px;display:flex}.btn-auto{background:#007bff}.btn-on{background:#28a745}.btn-off{background:#dc3545}#modeStatus{background:#fff;border:1px solid #ccc;border-radius:5px;margin-left:15px;padding:8px 12px;font-weight:700}</style>
-  <script type="module" crossorigin src="/241130903_Kenzy-Setio_M11/assets/index-BqUr8FZq.js"></script>
+    <style>body{background-color:#f4f7f6;margin:0;padding:20px;font-family:Arial,sans-serif}.container{background:#fff;border-radius:10px;max-width:900px;margin:auto;padding:20px;box-shadow:0 0 10px #0000001a}h1{text-align:center;color:#333;margin:0}.login-box{flex-direction:column;gap:10px;max-width:300px;margin:50px auto;display:flex}input{border:1px solid #ccc;border-radius:5px;padding:10px}button{color:#fff;cursor:pointer;background:#28a745;border:none;border-radius:5px;padding:10px 14px;font-weight:700;transition:all .2s}button:hover{opacity:.85}.logout-btn{background:#dc3545}.dashboard{display:none}.cards{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:15px;margin-bottom:20px;display:grid}.card{text-align:center;background:#fff;border:1px solid #ddd;border-radius:8px;padding:15px}.card h3{color:#666;margin:0 0 10px;font-size:14px}.card .value{color:#333;font-size:24px;font-weight:700}.status-text{margin-top:5px;font-size:12px;font-weight:700}.chart-container{width:100%;height:300px;margin-top:20px}.header{border-bottom:1px solid #eee;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;display:flex}.control-panel{background:#e9ecef;border-radius:8px;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-bottom:20px;padding:15px;display:flex}.btn-auto{opacity:.5;background:#007bff}.btn-on{opacity:.5;background:#28a745}.btn-off{opacity:.5;background:#dc3545}.btn-active{box-shadow:0 0 0 3px #0003;opacity:1!important}#modeStatus{background:#fff;border:1px solid #ccc;border-radius:5px;margin-left:10px;padding:8px 12px;font-weight:700}</style>
+  <script type="module" crossorigin src="/241130903_Kenzy-Setio_M11/assets/index-BFlZPVEo.js"></script>
 </head>
 <body>
 
@@ -21,9 +21,8 @@
         <h2 style="text-align:center;">Login</h2>
         <input type="email" id="email" placeholder="Email" required>
         <input type="password" id="password" placeholder="Password" required>
-        <br>
-        <button id="loginBtn" style="width: 100%;">Masuk</button>
-        <p id="loginError" style="color:red; text-align:center; font-size: 14px;"></p>
+        <button id="loginBtn" style="width: 100%; margin-top: 5px;">Masuk</button>
+        <p id="loginError" style="color:red; text-align:center; font-size: 14px; margin: 0;"></p>
     </div>
 
     <!-- Dashboard Section -->
@@ -62,6 +61,7 @@
             <div class="card">
                 <h3>Status LED</h3>
                 <div class="value" id="valLed">--</div>
+                <div class="status-text" id="statusLedMode">--</div>
             </div>
         </div>
 
@@ -71,6 +71,6 @@
     </div>
 </div>
 
-<!-- Firebase SDK -->
+<!-- Firebase SDK -->
 </body>
 </html>
